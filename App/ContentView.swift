@@ -7,7 +7,8 @@ struct ContentView: View {
     @State private var access = CameraAccess.undetermined
     @State private var tracks: [Track] = []
     @State private var imageSize = CGSize.zero
-    @State private var selectedTrack: Track? // read by the LLM flow (Task 9)
+    @State private var selection = SelectionTracker()
+    @State private var selectedTrack: Track? // read by the LLM flow (Task 9); nil while the selected id is absent
     @State private var fps = 0
     @State private var detectorError: String?
 
@@ -26,7 +27,8 @@ struct ContentView: View {
             } else {
                 CameraPreview(service: service).ignoresSafeArea()
                     .overlay {
-                        DetectionOverlay(tracks: tracks, imageSize: imageSize, selectedID: selectedTrack?.id) {
+                        DetectionOverlay(tracks: tracks, imageSize: imageSize, selectedID: selectedTrack?.id) { // highlight hidden while absent
+                            selection.select($0)
                             selectedTrack = $0
                         }.ignoresSafeArea()
                     }
@@ -61,11 +63,9 @@ struct ContentView: View {
             let size = CGSize(width: CVPixelBufferGetWidth(frame), height: CVPixelBufferGetHeight(frame))
             if newTracks != tracks { tracks = newTracks }
             if size != imageSize { imageSize = size }
-            // Keep the selection fresh (latest box) and clear it once its track is gone.
-            if let id = selectedTrack?.id {
-                let current = newTracks.first { $0.id == id }
-                if current != selectedTrack { selectedTrack = current }
-            }
+            // Selection survives short gaps (SelectionTracker grace); a thrown detect counts as an empty frame.
+            let current = selection.update(tracks: newTracks)
+            if current != selectedTrack { selectedTrack = current }
             count += 1
             if ContinuousClock.now - windowStart >= .seconds(1) {
                 fps = count
