@@ -1,0 +1,32 @@
+name: VisualAssistant
+options:
+  bundleIdPrefix: dev.vitor
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  VisualAssistant:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSCameraUsageDescription: Usa a câmara para descrever o que está à tua frente.
+        NSMicrophoneUsageDescription: Usa o microfone para ouvir as tuas perguntas.
+        NSSpeechRecognitionUsageDescription: Usa o reconhecimento de voz para perceber as tuas perguntas.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.vitor.visualassistant
+        TARGETED_DEVICE_FAMILY: "1"
+  VisualAssistantTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: VisualAssistant
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.vitor.visualassistant.tests
