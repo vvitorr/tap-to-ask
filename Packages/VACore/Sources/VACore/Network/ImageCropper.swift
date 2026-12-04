@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import VideoToolbox
 
 public enum ImageCropper {
     /// `normalized`: 0-1, origin top-left (same as `Track.box`). Clamped to the image;
@@ -29,5 +30,12 @@ public enum ImageCropper {
         guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return Data() }
         CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
         return CGImageDestinationFinalize(dest) ? data as Data : Data()
+    }
+
+    /// Copies a camera buffer into a standalone CGImage (so the buffer pool can recycle); nil if unsupported.
+    public static func cgImage(from buffer: CVPixelBuffer) -> CGImage? {
+        var out: CGImage?
+        VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &out)
+        return out
     }
 }

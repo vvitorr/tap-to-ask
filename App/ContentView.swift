@@ -8,9 +8,18 @@ struct ContentView: View {
     @State private var tracks: [Track] = []
     @State private var imageSize = CGSize.zero
     @State private var selection = SelectionTracker()
-    @State private var selectedTrack: Track? // read by the LLM flow (Task 9); nil while the selected id is absent
+    @State private var selectedTrack: Track? // nil while the selected id is absent
     @State private var fps = 0
     @State private var detectorError: String?
+    @State private var live: LiveContext
+    @State private var chat: ChatModel
+    @State private var showSettings = false
+
+    init() {
+        let l = LiveContext()
+        _live = State(initialValue: l)
+        _chat = State(initialValue: ChatModel(live: l))
+    }
 
     var body: some View {
         Group {
@@ -27,9 +36,10 @@ struct ContentView: View {
             } else {
                 CameraPreview(service: service).ignoresSafeArea()
                     .overlay {
-                        DetectionOverlay(tracks: tracks, imageSize: imageSize, selectedID: selectedTrack?.id) { // highlight hidden while absent
+                        DetectionOverlay(tracks: tracks, imageSize: imageSize, selectedID: selection.selectedID) { // id survives the grace gap: no blinking
                             selection.select($0)
                             selectedTrack = $0
+                            live.selected = $0
                         }.ignoresSafeArea()
                     }
                     .overlay(alignment: .topLeading) {
@@ -37,8 +47,15 @@ struct ContentView: View {
                             .font(.caption.monospaced()).padding(4)
                             .background(.black.opacity(0.5)).foregroundStyle(.white)
                     }
+                    .overlay(alignment: .topTrailing) {
+                        Button { showSettings = true } label: {
+                            Image(systemName: "gearshape.fill").padding(10).background(.black.opacity(0.5), in: Circle())
+                        }.accessibilityLabel("Definições do servidor").padding(8)
+                    }
+                    .overlay(alignment: .bottom) { ChatPanel(model: chat) }
             }
         }
+        .sheet(isPresented: $showSettings) { SettingsView() }
         // Re-check on every foreground: covers granting/revoking in Settings.
         .task(id: scenePhase) { if scenePhase == .active { access = await service.start() } }
         .task { await runDetection() }
@@ -61,10 +78,13 @@ struct ContentView: View {
             let result = (try? await detector.detect(frame)) ?? []
             let newTracks = tracker.update(result) // cheap, runs between frames
             let size = CGSize(width: CVPixelBufferGetWidth(frame), height: CVPixelBufferGetHeight(frame))
+            live.buffer = frame // latest only; converted to CGImage when a question is sent
+            live.tracks = newTracks
             if newTracks != tracks { tracks = newTracks }
             if size != imageSize { imageSize = size }
             // Selection survives short gaps (SelectionTracker grace); a thrown detect counts as an empty frame.
             let current = selection.update(tracks: newTracks)
+            live.selected = current // nil during the grace gap: a question then uses the full frame
             if current != selectedTrack { selectedTrack = current }
             count += 1
             if ContinuousClock.now - windowStart >= .seconds(1) {
