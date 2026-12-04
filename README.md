@@ -61,7 +61,7 @@ Nothing leaves the phone until you accept the consent screen. Then, only when yo
 ## Demo script (60 s)
 
 1. (0-10 s) Open the app, point at a desk: boxes with labels and confidence follow the objects, the fps counter shows the rate.
-2. (10-25 s) Tap an object that is not a COCO class (a plant tag, a gadget). It gets a yellow box.
-3. (25-45 s) Hold the mic and ask "O que é isto?". Release: the answer streams into the panel and is read aloud.
+2. (10-25 s) Tap a boxed object (yellow box), or aim at something with no box (a plant tag, a gadget: not a COCO class) and leave nothing selected.
+3. (25-45 s) Hold the mic and ask "O que é isto?" (a selected object sends its crop; with nothing selected the whole frame is sent). Release: the answer streams into the panel and is read aloud.
 4. (45-55 s) Ask a follow-up ("Para que serve?"): same conversation, history kept.
 5. (55-60 s) Tap "Ler texto" on a label or sign: the text is read and explained.

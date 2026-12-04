@@ -25,10 +25,11 @@ struct ChatPanel: View {
                     Button("Tentar de novo") { model.retry() }.buttonStyle(.borderedProminent).tint(.red)
                 }
             }
+            if let n = model.notice { Text(n).font(.footnote).foregroundStyle(.white) }
             HStack {
                 TextField("Pergunta…", text: $draft).textFieldStyle(.roundedBorder)
                     .submitLabel(.send)
-                    .onSubmit { model.send(draft); draft = "" }
+                    .onSubmit { if model.send(draft) { draft = "" } }
                 PushToTalkButton(onStart: model.talkStart, onStop: model.talkRelease)
                     .scaleEffect(0.7).frame(width: 52, height: 52)
             }

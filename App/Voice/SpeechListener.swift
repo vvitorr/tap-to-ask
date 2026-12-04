@@ -13,6 +13,7 @@ final class SpeechListener {
     private var observers: [NSObjectProtocol] = []
     private var recognizer: SFSpeechRecognizer? // Apple requires a strong reference for the session lifetime
     private var running = false
+    var isRunning: Bool { running }
     private var finishing = false
     /// Session token: bumped by every start/stop/finish-timeout so stale awaits, timers and stream
     /// terminations never act on a newer session.

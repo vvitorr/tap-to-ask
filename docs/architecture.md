@@ -20,7 +20,8 @@
 - `Speaker.stop()` before `SpeechListener.start()`.
 - Button release calls `finish()` (graceful, waits for the final transcript). `stop()` is only for teardown: view disappears, scene not active.
 - A pending-start flag covers a release that happens while `start` is still awaiting permission: the listener is stopped right after.
-- A hard stop ends the stream like a final, so the question is submitted only if `ChatModel` itself called `finish()` for that session. Interruptions, timeouts, a new press and route loss discard the text. An empty stream sends nothing.
+- A hard stop ends the stream like a final, so the question is submitted only if `ChatModel` itself called `finish()` on the open recording. Interruption, scene inactive, view gone and a new press discard the text. After a release, if the 2 s finish timeout fires first, the best partial transcript is submitted (it is what the user said). An empty stream sends nothing.
+- Stale work: every ask and OCR run holds a `GenerationGate` token; "Nova conversa" invalidates it, so a late delta, answer or OCR result never touches the new conversation or speaks.
 
 ## Error handling
 
