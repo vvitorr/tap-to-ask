@@ -28,9 +28,9 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Liga ao servidor no teu Mac na rede local para responder às tuas perguntas.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Usa o microfone para ouvir as tuas perguntas.</string>
+	<string>Usa o microfone só enquanto manténs o botão de falar premido, para ouvir a tua pergunta.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Usa o reconhecimento de voz para perceber as tuas perguntas.</string>
+	<string>Usa o reconhecimento de voz só enquanto manténs o botão de falar premido, para transcrever a tua pergunta. Sempre que possível, a transcrição é feita no telemóvel.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>

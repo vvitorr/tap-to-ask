@@ -18,8 +18,8 @@ targets:
       properties:
         UILaunchScreen: {}
         NSCameraUsageDescription: Usa a câmara para descrever o que está à tua frente.
-        NSMicrophoneUsageDescription: Usa o microfone para ouvir as tuas perguntas.
-        NSSpeechRecognitionUsageDescription: Usa o reconhecimento de voz para perceber as tuas perguntas.
+        NSMicrophoneUsageDescription: Usa o microfone só enquanto manténs o botão de falar premido, para ouvir a tua pergunta.
+        NSSpeechRecognitionUsageDescription: Usa o reconhecimento de voz só enquanto manténs o botão de falar premido, para transcrever a tua pergunta. Sempre que possível, a transcrição é feita no telemóvel.
         NSLocalNetworkUsageDescription: Liga ao servidor no teu Mac na rede local para responder às tuas perguntas.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
