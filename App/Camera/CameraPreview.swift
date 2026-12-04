@@ -12,7 +12,8 @@ struct CameraPreview: UIViewRepresentable {
         return v
     }
 
-    func updateUIView(_ uiView: PreviewView, context: Context) {}
+    // Runs again once start() has configured the session, when the connections exist.
+    func updateUIView(_ uiView: PreviewView, context: Context) { uiView.applyRotation() }
 
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
@@ -21,6 +22,10 @@ struct CameraPreview: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            applyRotation()
+        }
+
+        func applyRotation() {
             let angle: CGFloat
             switch window?.windowScene?.interfaceOrientation {
             case .landscapeLeft: angle = 180

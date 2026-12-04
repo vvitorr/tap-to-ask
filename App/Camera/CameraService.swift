@@ -1,6 +1,8 @@
 import AVFoundation
 import VACore
 
+/// Main-actor isolated so repeated start() calls (scenePhase) never configure twice.
+@MainActor
 final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
     let frames: AsyncStream<CVPixelBuffer>
@@ -8,6 +10,7 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private let output = AVCaptureVideoDataOutput()
     private let queue = DispatchQueue(label: "camera.frames")
     private var configured = false
+    private var rotation: CGFloat = 90 // portrait until the view reports otherwise
 
     override init() {
         (frames, continuation) = AsyncStream.makeStream(of: CVPixelBuffer.self, bufferingPolicy: .bufferingNewest(1))
@@ -32,6 +35,7 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 
     /// Rotates delivered buffers to the given UI orientation angle (degrees).
     func setRotation(_ angle: CGFloat) {
+        rotation = angle
         guard let c = output.connection(with: .video), c.isVideoRotationAngleSupported(angle) else { return }
         c.videoRotationAngle = angle
     }
@@ -49,13 +53,12 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         guard session.canAddInput(input), session.canAddOutput(output) else { return false }
         session.addInput(input)
         session.addOutput(output)
-        // Portrait by default; the view updates it via setRotation on orientation changes.
-        setRotation(90)
+        setRotation(rotation) // re-apply the last angle the view reported
         configured = true
         return true
     }
 
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+    nonisolated func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         if let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) { continuation.yield(buffer) }
     }
 }

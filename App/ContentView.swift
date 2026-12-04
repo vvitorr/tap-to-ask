@@ -2,6 +2,7 @@ import SwiftUI
 import VACore
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var service = CameraService()
     @State private var access = CameraAccess.undetermined
 
@@ -21,6 +22,7 @@ struct ContentView: View {
                 CameraPreview(service: service).ignoresSafeArea()
             }
         }
-        .task { access = await service.start() }
+        // Re-check on every foreground: covers granting/revoking in Settings.
+        .task(id: scenePhase) { if scenePhase == .active { access = await service.start() } }
     }
 }
