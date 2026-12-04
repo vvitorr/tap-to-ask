@@ -24,6 +24,8 @@ public enum AskError: Error, Equatable {
     case http(Int)
     case server(String)
     case encodingFailed
+    /// Stream closed without the [DONE] marker: the answer may be partial.
+    case incomplete
 }
 
 public protocol AskClienting: Sendable {
@@ -59,14 +61,16 @@ public final class AskClient: AskClienting, @unchecked Sendable {
                     if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                         throw AskError.http(http.statusCode)
                     }
+                    var sawDone = false
                     for try await line in bytes.lines {  // lines reassembles SSE lines split across chunks
                         guard line.hasPrefix("data:") else { continue }
                         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-                        if payload == "[DONE]" { break }
+                        if payload == "[DONE]" { sawDone = true; break }
                         guard let obj = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else { continue }
                         if let err = obj["error"] as? String { throw AskError.server(err) }
                         if let delta = obj["delta"] as? String { cont.yield(delta) }
                     }
+                    if !sawDone { throw AskError.incomplete }
                     cont.finish()
                 } catch {
                     cont.finish(throwing: error)

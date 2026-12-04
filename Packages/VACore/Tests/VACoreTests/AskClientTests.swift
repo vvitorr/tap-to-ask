@@ -65,6 +65,14 @@ final class AskClientTests: XCTestCase {
         XCTAssertEqual(got, ["a"])
     }
 
+    func test_stream_closed_without_DONE_throws_incomplete() async {
+        let c = client()
+        FakeProtocol.chunks = ["data: {\"delta\":\"a\"}\n\n"]
+        var got: [String] = []
+        do { for try await d in c.ask(request()) { got.append(d) }; XCTFail() } catch { XCTAssertEqual(error as? AskError, .incomplete) }
+        XCTAssertEqual(got, ["a"])
+    }
+
     func test_error_event_is_thrown() async {
         let c = client()
         FakeProtocol.chunks = ["data: {\"delta\":\"a\"}\n\ndata: {\"error\":\"falhou\"}\n\ndata: [DONE]\n\n"]

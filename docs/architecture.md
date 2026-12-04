@@ -20,7 +20,7 @@
 - `Speaker.stop()` before `SpeechListener.start()`.
 - Button release calls `finish()` (graceful, waits for the final transcript). `stop()` is only for teardown: view disappears, scene not active.
 - A pending-start flag covers a release that happens while `start` is still awaiting permission: the listener is stopped right after.
-- A hard stop ends the stream like a final, so the question is submitted only if `ChatModel` itself called `finish()` on the open recording. Interruption, scene inactive, view gone and a new press discard the text. After a release, if the 2 s finish timeout fires first, the best partial transcript is submitted (it is what the user said). An empty stream sends nothing.
+- A hard stop ends the stream like a final, so the question is submitted only if `ChatModel` itself called `finish()` on the open recording (that is, the user released the button). Before release, an interruption, scene inactive, view gone or a new press discard the text. After release, an interruption or the 2 s finish timeout ends the stream and the best partial transcript is submitted (it is what the user said). An empty stream sends nothing.
 - Stale work: every ask and OCR run holds a `GenerationGate` token; "Nova conversa" invalidates it, so a late delta, answer or OCR result never touches the new conversation or speaks.
 
 ## Error handling
@@ -29,7 +29,7 @@
 - `{"error"}` from the backend becomes `AskError.server(message)`: shown in the panel with "Tentar de novo", which re-sends the last question and frame.
 - `ConsentError.notGranted` opens the consent sheet, not an error banner.
 - HTTP 413 and 422 show pt-PT messages; network failures point to the URL in Settings.
-- A partial answer is never spoken.
+- A partial answer is never spoken: a stream that closes without `[DONE]` throws `AskError.incomplete`.
 
 ## Privacy
 
@@ -49,6 +49,8 @@ Device checklist:
 - [ ] fps >= 15
 - [ ] Box alignment, portrait and landscape
 - [ ] Tap selection and highlight through the grace gap
-- [ ] STT and TTS in pt-PT and English
+- [ ] STT and TTS in pt-PT and English (PT/EN toggle in the panel; backend answers in the question language)
 - [ ] Local-network permission prompt
 - [ ] End-to-end ask (crop, streaming, spoken answer, follow-up, "Nova conversa", "Ler texto", consent Cancel and Accept)
+- [ ] After several questions, confirm fps stays >= 15 (pixel-buffer pool starvation); if it drops, copy the CGImage via CGContext in `ImageCropper.cgImage(from:)`
+- [ ] Smoke test: one real /ask with Gemini and one with Groq (model IDs and image input unverified)

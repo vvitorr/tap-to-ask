@@ -29,7 +29,6 @@ final class ChatModel {
     private(set) var busy = false
     private(set) var error: String?
     private(set) var notice: String? // short hint, no retry button
-    private(set) var listening = false
     var needsConsent = false
 
     @ObservationIgnored private let live: LiveContext
@@ -80,7 +79,7 @@ final class ChatModel {
 
     /// OCR on the current frame; the lines become context of a normal question.
     func readText() {
-        guard !busy, let frame = live.buffer.flatMap(ImageCropper.cgImage(from:)) else { error = "Sem imagem da câmara ainda."; return }
+        guard !busy, let frame = live.buffer.flatMap(ImageCropper.cgImage(from:)) else { notice = "Sem imagem da câmara ainda."; return }
         speaker.stop()
         busy = true; error = nil; notice = nil
         let tracks = live.tracks
@@ -90,7 +89,7 @@ final class ChatModel {
             let lines = try? await Task.detached { try await TextReader().read(frame) }.value
             guard gate.isCurrent(gen), !Task.isCancelled else { return } // "Nova conversa" during OCR
             busy = false
-            guard let lines, !lines.isEmpty else { error = "Não encontrei texto na imagem."; return }
+            guard let lines, !lines.isEmpty else { notice = "Não encontrei texto na imagem."; return }
             let q = "Texto lido pela câmara: \(lines.joined(separator: " | ")). Lê e explica este texto."
             submit(Pending(question: q, selected: nil, tracks: tracks, frame: frame), appendUser: true)
         }
@@ -128,6 +127,7 @@ final class ChatModel {
             do {
                 // Own task: a failure here never reaches the detection loop. coordinator.ask does two small
                 // crops synchronously on the main actor: accepted, images are small.
+                guard gate.isCurrent(gen) else { return }
                 for try await d in coordinator.ask(question: p.question, selected: p.selected, tracks: p.tracks, frame: p.frame) {
                     guard gate.isCurrent(gen), !Task.isCancelled else { return }
                     full += d
@@ -157,6 +157,7 @@ final class ChatModel {
         case AskError.http(422): "O servidor não aceitou o pedido (dados inválidos)."
         case AskError.http(let c): "Erro do servidor (\(c))."
         case AskError.encodingFailed: "Não foi possível preparar a imagem."
+        case AskError.incomplete: "A resposta ficou incompleta. Tenta de novo."
         case is URLError: "Não foi possível ligar ao servidor. Verifica o URL nas Definições."
         default: e.localizedDescription
         }
@@ -171,12 +172,11 @@ final class ChatModel {
         voiceSession += 1
         let id = voiceSession
         finishedByUs = false
-        listening = true
         voiceTask = Task {
             guard pendingStart else { return }
             var text = ""
             do {
-                let stream = try await listener.start(locale: Locale(identifier: "pt-PT"))
+                let stream = try await listener.start(locale: Locale(identifier: AppSettings().speechLanguage))
                 // The button may have been released (or a newer press started) while start was awaiting.
                 guard id == voiceSession else { listener.stop(); return }
                 // Released but never gracefully finished (release came before the mic opened): stop.
@@ -184,11 +184,10 @@ final class ChatModel {
                 guard pendingStart || finishedByUs else { listener.stop(); return }
                 for await t in stream { text = t }
             } catch {
-                if id == voiceSession { listening = false; self.error = error.localizedDescription }
+                if id == voiceSession { self.notice = error.localizedDescription }
                 return
             }
             guard id == voiceSession else { return }
-            listening = false
             // A hard stop also ends the stream: only text from our own finish() counts.
             guard finishedByUs, !text.isEmpty else { return }
             send(text)
@@ -197,7 +196,6 @@ final class ChatModel {
 
     func talkRelease() {
         pendingStart = false
-        listening = false
         finishedByUs = listener.isRunning // true only if finish() really ends an open recording
         listener.finish() // graceful: waits for the final transcript
     }
@@ -205,7 +203,6 @@ final class ChatModel {
     /// Scene inactive/background or view gone: hard stop, text discarded.
     func teardownVoice() {
         pendingStart = false
-        listening = false
         voiceSession += 1
         voiceTask?.cancel()
         listener.stop()

@@ -6,6 +6,16 @@ final class SettingsTests: XCTestCase {
         let n = "test.\(UUID().uuidString)"; let d = UserDefaults(suiteName: n)!; d.removePersistentDomain(forName: n); return d
     }
 
+    func test_speech_language_default_and_persist() {
+        XCTAssertEqual(AppSettings.defaultLanguage(preferred: "en-GB"), "en-US")
+        XCTAssertEqual(AppSettings.defaultLanguage(preferred: "pt-PT"), "pt-PT")
+        XCTAssertEqual(AppSettings.defaultLanguage(preferred: "fr-FR"), "pt-PT")
+        XCTAssertEqual(AppSettings.defaultLanguage(preferred: nil), "pt-PT")
+        let s = AppSettings(defaults: defaults())
+        s.speechLanguage = "en-US"
+        XCTAssertEqual(s.speechLanguage, "en-US")
+    }
+
     func test_consent_false_then_true_after_grant() {
         let s = ConsentStore(defaults: defaults())
         XCTAssertFalse(s.hasConsented)

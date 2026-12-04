@@ -8,7 +8,6 @@ struct ContentView: View {
     @State private var tracks: [Track] = []
     @State private var imageSize = CGSize.zero
     @State private var selection = SelectionTracker()
-    @State private var selectedTrack: Track? // nil while the selected id is absent
     @State private var fps = 0
     @State private var detectorError: String?
     @State private var live: LiveContext
@@ -38,7 +37,6 @@ struct ContentView: View {
                     .overlay {
                         DetectionOverlay(tracks: tracks, imageSize: imageSize, selectedID: selection.selectedID) { // id survives the grace gap: no blinking
                             selection.select($0)
-                            selectedTrack = $0
                             live.selected = $0
                         }.ignoresSafeArea()
                     }
@@ -85,7 +83,6 @@ struct ContentView: View {
             // Selection survives short gaps (SelectionTracker grace); a thrown detect counts as an empty frame.
             let current = selection.update(tracks: newTracks)
             live.selected = current // nil during the grace gap: a question then uses the full frame
-            if current != selectedTrack { selectedTrack = current }
             count += 1
             if ContinuousClock.now - windowStart >= .seconds(1) {
                 fps = count

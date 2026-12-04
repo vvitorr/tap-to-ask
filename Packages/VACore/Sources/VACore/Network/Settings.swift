@@ -27,6 +27,20 @@ public struct AppSettings: @unchecked Sendable {
         nonmutating set { defaults.set(newValue.absoluteString, forKey: Self.key) }
     }
 
+    public static let languageKey = "speech.language"
+
+    /// Speech recognition locale id: "pt-PT" or "en-US". Default from the device language.
+    public var speechLanguage: String {
+        get { defaults.string(forKey: Self.languageKey).flatMap { ["pt-PT", "en-US"].contains($0) ? $0 : nil }
+              ?? Self.defaultLanguage(preferred: Locale.preferredLanguages.first) }
+        nonmutating set { defaults.set(newValue, forKey: Self.languageKey) }
+    }
+
+    /// English device language -> "en-US", anything else -> "pt-PT".
+    public static func defaultLanguage(preferred: String?) -> String {
+        preferred?.lowercased().hasPrefix("en") == true ? "en-US" : "pt-PT"
+    }
+
     /// http(s) URL with a host, else nil.
     public static func validate(_ s: String) -> URL? {
         guard let u = URL(string: s.trimmingCharacters(in: .whitespaces)),

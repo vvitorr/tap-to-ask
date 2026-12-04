@@ -1,9 +1,11 @@
 import SwiftUI
+import VACore
 
 struct ChatPanel: View {
     @Environment(\.scenePhase) private var scenePhase
     let model: ChatModel
     @State private var draft = ""
+    @State private var language = AppSettings().speechLanguage
 
     var body: some View {
         VStack(spacing: 8) {
@@ -35,6 +37,9 @@ struct ChatPanel: View {
             }
             HStack {
                 Button("Ler texto") { model.readText() }
+                Picker("Idioma", selection: $language) { Text("PT").tag("pt-PT"); Text("EN").tag("en-US") }
+                    .pickerStyle(.segmented).frame(width: 90)
+                    .onChange(of: language) { _, l in AppSettings().speechLanguage = l }
                 Button("Nova conversa") { model.newConversation() }
                 if model.busy { ProgressView() }
             }
