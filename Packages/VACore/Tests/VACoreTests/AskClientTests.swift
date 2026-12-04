@@ -6,10 +6,12 @@ final class FakeProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var chunks: [String] = []
     nonisolated(unsafe) static var status = 200
     nonisolated(unsafe) static var failure: Error?
+    nonisolated(unsafe) static var requestCount = 0
     nonisolated(unsafe) static var lastBody = Data()
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        Self.requestCount += 1
         if let f = Self.failure { client?.urlProtocol(self, didFailWithError: f); return }
         if let s = request.httpBodyStream {
             s.open(); var buf = [UInt8](repeating: 0, count: 65536); var d = Data()
@@ -25,11 +27,15 @@ final class FakeProtocol: URLProtocol, @unchecked Sendable {
 }
 
 final class AskClientTests: XCTestCase {
-    private func client() -> AskClient {
+    private func client(consent: Bool = true, encode: (@Sendable (CGImage) -> Data)? = nil) -> AskClient {
+        let store = ConsentStore(defaults: UserDefaults(suiteName: "t.\(UUID().uuidString)")!)
+        if consent { store.grant() }
         let cfg = URLSessionConfiguration.ephemeral
         cfg.protocolClasses = [FakeProtocol.self]
-        FakeProtocol.chunks = []; FakeProtocol.status = 200; FakeProtocol.failure = nil
-        return AskClient(baseURL: URL(string: "http://test.local")!, session: URLSession(configuration: cfg))
+        FakeProtocol.chunks = []; FakeProtocol.status = 200; FakeProtocol.failure = nil; FakeProtocol.requestCount = 0
+        let url = URL(string: "http://test.local")!, sess = URLSession(configuration: cfg)
+        return encode.map { AskClient(baseURL: url, session: sess, consent: store, encode: $0) }
+            ?? AskClient(baseURL: url, session: sess, consent: store)
     }
     private func request() -> AskRequest {
         let img = ImageTestSupport.solid(10, 10)
@@ -73,5 +79,18 @@ final class AskClientTests: XCTestCase {
     func test_connection_error_is_thrown_not_swallowed() async {
         let c = client(); FakeProtocol.failure = URLError(.cannotConnectToHost)
         do { _ = try await collect(c.ask(request())); XCTFail() } catch { XCTAssertEqual((error as? URLError)?.code, .cannotConnectToHost) }
+    }
+
+    func test_ask_without_consent_throws_and_sends_nothing() async {
+        let c = client(consent: false)
+        FakeProtocol.chunks = ["data: {\"delta\":\"a\"}\n\n"]
+        do { _ = try await collect(c.ask(request())); XCTFail() } catch { XCTAssertEqual(error as? ConsentError, .notGranted) }
+        XCTAssertEqual(FakeProtocol.requestCount, 0)
+    }
+
+    func test_empty_jpeg_throws_before_sending() async {
+        let c = client(encode: { _ in Data() })  // seam: encoder that fails
+        do { _ = try await collect(c.ask(request())); XCTFail() } catch { XCTAssertEqual(error as? AskError, .encodingFailed) }
+        XCTAssertEqual(FakeProtocol.requestCount, 0)
     }
 }
