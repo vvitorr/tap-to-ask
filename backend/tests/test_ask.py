@@ -78,3 +78,21 @@ def test_unknown_provider_env_fails_at_startup(monkeypatch):
     with pytest.raises(ValueError):
         with TestClient(create_app()):
             pass
+
+
+def test_empty_stream_emits_error_and_is_not_saved():
+    class Empty(FakeProvider):
+        async def stream(self, history, question, images):
+            self.calls.append((list(history), question, images))
+            return
+            yield
+
+    provider = Empty()
+    app = create_app()
+    app.dependency_overrides[get_provider] = lambda: provider
+    client = TestClient(app)
+    r = post(client, question="primeira")
+    events = [l[6:] for l in r.text.splitlines() if l.startswith("data: ")]
+    assert "error" in json.loads(events[0]) and events[-1] == "[DONE]"
+    post(client, question="segunda")
+    assert provider.calls[1][0] == []

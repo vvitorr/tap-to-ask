@@ -82,7 +82,11 @@ def create_app() -> FastAPI:
                 log.error("provider failed: %s", type(e).__name__)
                 yield sse({"error": "Não foi possível obter resposta do modelo."})
             else:
-                sessions.append(session_id, question, "".join(parts))
+                answer = "".join(parts)
+                if answer.strip():
+                    sessions.append(session_id, question, answer)
+                else:  # e.g. safety block: empty text would poison the history (providers reject it)
+                    yield sse({"error": "O modelo não devolveu resposta."})
             yield sse("[DONE]")
 
         return StreamingResponse(events(), media_type="text/event-stream")
