@@ -1,17 +1,5 @@
 import AVFoundation
-
-enum CameraAccess: Equatable {
-    case granted, denied, undetermined
-
-    static func from(_ s: AVAuthorizationStatus) -> CameraAccess {
-        switch s {
-        case .authorized: .granted
-        case .denied, .restricted: .denied
-        case .notDetermined: .undetermined
-        @unknown default: .denied
-        }
-    }
-}
+import VACore
 
 final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()

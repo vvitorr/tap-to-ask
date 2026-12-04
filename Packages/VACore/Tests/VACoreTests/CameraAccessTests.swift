@@ -1,8 +1,8 @@
 import AVFoundation
 import XCTest
-@testable import VisualAssistant
+@testable import VACore
 
-final class CameraPermissionTests: XCTestCase {
+final class CameraAccessTests: XCTestCase {
     func test_denied_and_restricted_map_to_denied() {
         XCTAssertEqual(CameraAccess.from(.denied), .denied)
         XCTAssertEqual(CameraAccess.from(.restricted), .denied)

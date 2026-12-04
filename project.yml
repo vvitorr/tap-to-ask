@@ -3,11 +3,16 @@ options:
   bundleIdPrefix: dev.vitor
   deploymentTarget:
     iOS: "17.0"
+packages:
+  VACore:
+    path: Packages/VACore
 targets:
   VisualAssistant:
     type: application
     platform: iOS
     sources: [App]
+    dependencies:
+      - package: VACore
     info:
       path: App/Info.plist
       properties:
@@ -21,12 +26,3 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.vitor.visualassistant
         TARGETED_DEVICE_FAMILY: "1"
-  VisualAssistantTests:
-    type: bundle.unit-test
-    platform: iOS
-    sources: [Tests]
-    dependencies:
-      - target: VisualAssistant
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.vitor.visualassistant.tests

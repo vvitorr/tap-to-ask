@@ -1,4 +1,5 @@
 import SwiftUI
+import VACore
 
 struct ContentView: View {
     @State private var service = CameraService()
