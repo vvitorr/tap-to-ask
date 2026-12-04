@@ -25,6 +25,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Usa a câmara para descrever o que está à tua frente.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Liga ao servidor no teu Mac na rede local para responder às tuas perguntas.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Usa o microfone para ouvir as tuas perguntas.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
