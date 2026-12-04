@@ -10,7 +10,7 @@ targets:
   VisualAssistant:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App]  # App/Models/yolo.mlpackage is compiled by Xcode into the `yolo` class
     dependencies:
       - package: VACore
     info:
