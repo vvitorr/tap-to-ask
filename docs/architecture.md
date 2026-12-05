@@ -1,6 +1,6 @@
 # Architecture
 
-Why it is built this way: [design.md](design.md).
+Why it is built this way: [design.md](design.md). All diagrams (C4 context, containers, components, code, sequences, states, deployment): [diagrams.md](diagrams.md).
 
 ## Flow of a question
 

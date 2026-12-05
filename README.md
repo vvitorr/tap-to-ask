@@ -49,7 +49,7 @@ flowchart LR
     TTS <--> API
 ```
 
-More detail: [design decisions](docs/design.md) · [architecture](docs/architecture.md) · backend endpoints: [docs/backend-api.md](docs/backend-api.md) · building, testing, troubleshooting: [docs/development.md](docs/development.md).
+More detail: [all diagrams (C4, sequence, state, deployment)](docs/diagrams.md) · [design decisions](docs/design.md) · [architecture](docs/architecture.md) · backend endpoints: [docs/backend-api.md](docs/backend-api.md) · building, testing, troubleshooting: [docs/development.md](docs/development.md).
 
 ## Quick start
 
