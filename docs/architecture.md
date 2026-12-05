@@ -1,5 +1,7 @@
 # Architecture
 
+Why it is built this way: [design.md](design.md).
+
 ## Flow of a question
 
 1. The camera delivers BGRA frames (newest-1 stream, late frames dropped). `CoreMLDetector` runs YOLO11n, `Tracker` gives stable ids, `DetectionOverlay` draws the boxes.
