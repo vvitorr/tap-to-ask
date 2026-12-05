@@ -37,7 +37,8 @@ def post(client, question="o que é isto?", crop=JPEG, session="s1", **kw):
 
 
 @pytest.mark.parametrize("language,rule", [("en-US", "Answer in English."), ("pt-PT", "Responde em português de Portugal."),
-                                           (None, "Responde em português de Portugal."), ("xx", "Responde em português de Portugal.")])
+                                           (None, "Responde em português de Portugal."), ("xx", "Responde em português de Portugal."),
+                                           ("en", "Answer in English."), ("en-GB", "Answer in English.")])
 def test_ask_adds_the_language_rule_from_the_setting(setup, language, rule):
     client, provider = setup
     data = {"session_id": "s1", "question": "what is this?", "context": CTX}
@@ -107,3 +108,20 @@ def test_empty_stream_emits_error_and_is_not_saved():
     assert "error" in json.loads(events[0]) and events[-1] == "[DONE]"
     post(client, question="segunda")
     assert provider.calls[1][0] == []
+
+
+def test_oversized_question_returns_422_and_provider_not_called(setup):
+    client, provider = setup
+    assert post(client, question="x" * 2001).status_code == 422
+    assert provider.calls == []
+
+
+def test_session_store_drops_the_least_recently_used_session():
+    from app.sessions import SessionStore
+
+    store = SessionStore(max_sessions=2)
+    store.append("a", "q", "r")
+    store.append("b", "q", "r")
+    store.append("a", "q2", "r2")  # a is now the most recent
+    store.append("c", "q", "r")  # evicts b
+    assert store.history("b") == [] and len(store.history("a")) == 4 and len(store.history("c")) == 2

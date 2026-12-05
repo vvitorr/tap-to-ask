@@ -137,3 +137,28 @@ def test_gemini_tts_skips_an_exhausted_model_until_the_cooldown_ends():
     now[0] = 61
     asyncio.run(tts.speak("c"))  # cooldown over: lite is tried again
     assert seen[3:] == ["m-lite", "m-full"]
+
+
+@pytest.mark.parametrize("failure", ["network", 404, 502])
+def test_gemini_tts_falls_back_on_network_errors_and_retired_or_failing_models(failure):
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        if "first" in request.url.path:
+            if failure == "network":
+                raise httpx.ConnectTimeout("slow", request=request)
+            return httpx.Response(failure, json={})
+        part = {"inlineData": {"mimeType": "audio/l16", "data": base64.b64encode(PCM).decode()}}
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [part]}}]})
+
+    tts = GeminiTTS("K", ["first", "second"], "v", transport=httpx.MockTransport(handler))
+    assert asyncio.run(tts.speak("oi")) == wav(PCM)
+    assert len(seen) == 2
+
+
+def test_raw_pcm_that_happens_to_start_with_riff_is_still_wrapped():
+    pcm = b"RIFF" + b"\x00" * 96  # not a WAV: no WAVE marker
+    part = {"inlineData": {"mimeType": "audio/l16", "data": base64.b64encode(pcm).decode()}}
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, json={"candidates": [{"content": {"parts": [part]}}]}))
+    assert asyncio.run(GeminiTTS("K", ["m"], "v", transport=transport).speak("oi")) == wav(pcm)

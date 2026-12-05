@@ -28,6 +28,7 @@ class GroqProvider:
                 r.raise_for_status()
                 async for line in r.aiter_lines():
                     if line.startswith("data: ") and line != "data: [DONE]":
-                        delta = json.loads(line[6:])["choices"][0]["delta"].get("content")
+                        choices = json.loads(line[6:]).get("choices") or [{}]  # usage chunks have none
+                        delta = choices[0].get("delta", {}).get("content")
                         if delta:
                             yield delta

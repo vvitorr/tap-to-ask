@@ -14,11 +14,18 @@ from .sessions import SessionStore
 from .tts import TTS, make_tts
 
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
+MAX_QUESTION_CHARS = 2000  # OCR questions carry the recognised text
+MAX_CONTEXT_CHARS = 20_000
 MAGIC = (b"\xff\xd8\xff", b"\x89PNG")
 log = logging.getLogger("app")
 
 
-LANGUAGE_RULE = {"pt-PT": "Responde em português de Portugal.", "en-US": "Answer in English."}
+LANGUAGE_RULE = {"pt": "Responde em português de Portugal.", "en": "Answer in English."}
+
+
+def language_rule(language: str) -> str:
+    """Any English locale (en, en-US, en-GB) answers in English; everything else in European Portuguese."""
+    return LANGUAGE_RULE["en" if language.lower().startswith("en") else "pt"]
 
 
 class TTSRequest(BaseModel):
@@ -52,6 +59,8 @@ def create_app() -> FastAPI:
         app.state.provider = make_provider(os.environ)  # raises ValueError on bad config
         app.state.tts = make_tts(os.environ)  # None without GEMINI_API_KEY: /tts answers 503
         yield
+        if app.state.tts is not None:
+            await app.state.tts.aclose()
 
     app = FastAPI(lifespan=lifespan)
     app.state.sessions = SessionStore()
@@ -69,8 +78,8 @@ def create_app() -> FastAPI:
             raise HTTPException(503, "TTS is not configured")
         try:
             audio = await tts.speak(text)
-        except Exception as e:  # generic message: no key/stack to the client
-            log.error("tts failed: %s", type(e).__name__)
+        except Exception as e:  # generic message to the client; the log has the detail (the key is in a header, never in it)
+            log.error("tts failed: %s: %s", type(e).__name__, e)
             raise HTTPException(502, "TTS failed")
         return Response(audio, media_type="audio/wav")
 
@@ -78,9 +87,9 @@ def create_app() -> FastAPI:
     async def ask(
         request: Request,
         session_id: str = Form(..., min_length=1, max_length=128),
-        question: str = Form(...),
-        context: str = Form("{}"),
-        language: str = Form("pt-PT"),
+        question: str = Form(..., max_length=MAX_QUESTION_CHARS),
+        context: str = Form("{}", max_length=MAX_CONTEXT_CHARS),
+        language: str = Form("pt-PT", max_length=16),
         crop: UploadFile = File(...),
         frame: UploadFile | None = File(None),
         provider: LLMProvider = Depends(get_provider),
@@ -99,7 +108,7 @@ def create_app() -> FastAPI:
         sessions: SessionStore = request.app.state.sessions
         history = sessions.history(session_id)
         # The user's language setting wins over the history, so a switch applies to the very next answer.
-        prompt = f"{ctx.as_text()}\n\nPergunta: {question}\n\n{LANGUAGE_RULE.get(language, LANGUAGE_RULE['pt-PT'])}"
+        prompt = f"{ctx.as_text()}\n\nPergunta: {question}\n\n{language_rule(language)}"
 
         async def events():
             parts: list[str] = []
