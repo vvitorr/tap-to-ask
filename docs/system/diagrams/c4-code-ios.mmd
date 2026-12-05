@@ -1,0 +1,62 @@
+classDiagram
+    class Detector {
+        <<protocol>>
+        +detect(frame) Detection[]
+    }
+    class Detection
+    class Track {
+        +id
+        +label
+        +box
+    }
+    class Tracker {
+        iouThreshold 0.3
+        maxMisses 6
+        minHits 2
+        smoothing 0.5
+        +update(detections) Track[]
+    }
+    class SelectionTracker {
+        grace 5
+        +select(track)
+        +update(tracks) Track?
+    }
+    class AskCoordinator {
+        +ask(question, selected, tracks, frame, language)
+        +newConversation()
+    }
+    class AskRequest {
+        sessionID
+        question
+        detections
+        selectedIndex
+        crop
+        frame (optional, unused by the app)
+        language
+    }
+    class AskClienting {
+        <<protocol>>
+        +ask(AskRequest) Stream
+    }
+    class AskClient {
+        baseURL
+    }
+    class ConsentStore {
+        +hasConsented
+        +grant()
+        +requireConsent()
+    }
+    class GenerationGate {
+        +next() Int
+        +invalidate()
+        +isCurrent(Int) Bool
+    }
+
+    Detector ..> Detection : returns
+    Tracker ..> Detection : consumes
+    Tracker --> Track : produces
+    SelectionTracker --> Track
+    AskCoordinator --> AskClienting
+    AskCoordinator ..> AskRequest : builds
+    AskClient ..|> AskClienting
+    AskClient --> ConsentStore

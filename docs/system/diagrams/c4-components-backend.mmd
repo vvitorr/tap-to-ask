@@ -1,0 +1,37 @@
+flowchart TB
+    app(["iOS app"])
+
+    subgraph backend["Backend (FastAPI)"]
+        routes["main.py routes<br/>GET /health, POST /ask, POST /tts<br/>validation, SSE, error mapping"]
+        images["read_image<br/>4 MB limit, JPEG or PNG"]
+        ctx["AskContext, Detection<br/>Detections and selected_index"]
+        sessions["SessionStore<br/>History per session_id,<br/>at most 200 sessions"]
+        factory["make_provider<br/>LLM_PROVIDER, LLM_MODEL"]
+        llm["LLMProvider (protocol)<br/>stream(history, question, images)"]
+        gem["GeminiProvider"]
+        grq["GroqProvider"]
+        tts["GeminiTTS<br/>Model list, fallback,<br/>60 s cooldown, WAV"]
+    end
+
+    gapi["Gemini API"]
+    qapi["Groq API"]
+
+    app -- "multipart" --> routes
+    app -- "JSON text" --> routes
+    routes --> images
+    routes --> ctx
+    routes --> sessions
+    routes --> factory --> llm
+    llm --- gem
+    llm --- grq
+    gem --> gapi
+    grq --> qapi
+    routes --> tts --> gapi
+
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef sys fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef cont fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef comp fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef ext fill:#999,stroke:#6b6b6b,color:#fff
+    class routes,images,ctx,sessions,factory,llm,gem,grq,tts comp
+    class gapi,qapi ext

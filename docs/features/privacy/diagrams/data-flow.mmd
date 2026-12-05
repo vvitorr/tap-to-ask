@@ -1,0 +1,28 @@
+flowchart LR
+    subgraph device["Device: iPhone or Mac"]
+        cam["Camera frames"] --> det["Detection and tracking"]
+        det --> boxes["Boxes on screen"]
+        mic["Microphone"] --> stt["Speech to text<br/>(on-device when supported)"]
+        kbd["Typed question"]
+        cam --> ocrn["Vision OCR"]
+        keep["Never leaves the device:<br/>continuous video, API keys"]
+    end
+
+    subgraph lan["Local network: plain HTTP, no auth"]
+        be["Backend"]
+    end
+
+    subgraph cloud["Google or Groq: HTTPS, key held by the backend"]
+        llmn["Vision LLM"]
+        ttsn["Text to speech"]
+    end
+
+    det -- "crop of the tapped object" --> be
+    stt -- "question text" --> be
+    kbd -- "question text" --> be
+    ocrn -- "recognised text" --> be
+    be -- "crop + question" --> llmn
+    llmn -- "answer text" --> be
+    be -- "answer text" --> ttsn
+    ttsn -- "audio" --> be
+    be -- "answer stream, audio" --> boxes

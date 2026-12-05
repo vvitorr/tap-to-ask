@@ -1,0 +1,32 @@
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant V as ContentView
+    participant M as ChatModel
+    participant C as AskCoordinator
+    participant K as AskClient
+    participant B as Backend /ask
+    participant L as LLM (Gemini or Groq)
+
+    U->>V: tap on a box
+    V->>M: analyze(track)
+    M->>M: newConversation(), live.selected = track
+    alt consent not given yet
+        M-->>U: privacy sheet
+        U->>M: Accept
+    end
+    M->>C: ask(prompt, selected, frame, language)
+    C->>C: crop the selected box only (max 768 px)
+    C->>K: AskRequest
+    K->>B: POST multipart (crop, question, context, language, session_id)
+    B->>B: validate, add the language rule, load history
+    B->>L: stream(history, question, images)
+    loop each chunk
+        L-->>B: text delta
+        B-->>K: data: {"delta": "..."}
+        K-->>M: delta
+        M->>M: splitObjectName(): line 1 is the name
+        M-->>U: name on the box and card, text grows
+    end
+    B-->>K: data: [DONE]
+    K-->>M: stream finished

@@ -1,0 +1,15 @@
+flowchart TD
+    start([User taps an object or asks]) --> consent{Consent given?}
+    consent -- no --> sheet[Show the privacy sheet]
+    sheet --> choice{Accept?}
+    choice -- no --> none([Nothing is sent])
+    choice -- yes --> store[Store consent]
+    store --> build
+    consent -- yes --> build[Build the request]
+    build --> sel{Object selected?}
+    sel -- yes --> crop[Crop that object only]
+    sel -- no --> full[Use the whole frame]
+    crop --> send[POST /ask]
+    full --> send
+    send --> answer[Stream the answer]
+    answer --> voice[Send the answer text to /tts for the voice]

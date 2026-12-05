@@ -1,0 +1,15 @@
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Streaming : beginStream()
+    Streaming --> Draining : endStream()
+    Draining --> Idle : queue empty, audio session released
+    Streaming --> Idle : stop()
+    Draining --> Idle : stop()
+
+    state Streaming {
+        [*] --> WaitingAudio
+        WaitingAudio --> PlayingServer : audio ready
+        WaitingAudio --> PlayingLocal : server failed
+        PlayingServer --> WaitingAudio : finished
+        PlayingLocal --> WaitingAudio : finished or cancelled
+    }

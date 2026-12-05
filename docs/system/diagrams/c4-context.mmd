@@ -1,0 +1,18 @@
+flowchart TB
+    user(["User<br/>Points the camera, taps objects,<br/>asks questions"])
+    system["Tap to Ask<br/>[Software system]<br/>Detects objects live, explains<br/>the tapped one, speaks the answer"]
+    gemini["Google Gemini API<br/>[External system]<br/>Vision LLM and text to speech"]
+    groq["Groq API<br/>[External system, optional]<br/>Alternative vision LLM"]
+
+    user -- "Uses (camera, touch, voice)" --> system
+    system -- "Object crop + question,<br/>answer text for the voice<br/>[HTTPS]" --> gemini
+    system -. "Object crop + question<br/>[HTTPS]" .-> groq
+
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef sys fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef cont fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef comp fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef ext fill:#999,stroke:#6b6b6b,color:#fff
+    class user person
+    class system sys
+    class gemini,groq ext

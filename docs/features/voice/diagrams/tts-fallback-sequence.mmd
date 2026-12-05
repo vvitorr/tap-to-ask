@@ -1,0 +1,29 @@
+sequenceDiagram
+    autonumber
+    participant S as Speaker
+    participant B as Backend /tts
+    participant T as GeminiTTS
+    participant M1 as Model 1 (lite)
+    participant M2 as Model 2
+
+    S->>B: POST /tts sentence 1
+    B->>T: speak()
+    T->>M1: generateContent
+    M1-->>T: 429 quota (or 404, 5xx, network error)
+    T->>T: skip model 1 for 60 s
+    T->>M2: generateContent
+    M2-->>T: audio
+    T-->>B: WAV
+    B-->>S: 200 audio/wav
+
+    S->>B: POST /tts sentence 2
+    B->>T: speak()
+    Note over T: model 1 in cooldown, straight to model 2
+    T->>M2: generateContent
+    M2-->>T: audio
+    B-->>S: 200 audio/wav
+
+    alt every model failed
+        B-->>S: 502
+        S->>S: iPhone voice for the rest of the answer
+    end

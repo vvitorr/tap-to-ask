@@ -1,0 +1,22 @@
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant T as Mic button
+    participant M as ChatModel
+    participant P as Speaker
+    participant R as SpeechListener
+
+    U->>T: press and hold
+    T->>M: talkStart()
+    M->>P: stop() (never talk over the user, late deltas ignored)
+    M->>R: start(locale)
+    R-->>M: partial transcripts
+    U->>T: release
+    T->>M: talkRelease()
+    M->>R: finish() (waits up to 2 s for the final transcript)
+    R-->>M: final text
+    alt text not empty and released by the user
+        M->>M: send(text)
+    else interrupted or empty
+        M-->>U: nothing sent
+    end

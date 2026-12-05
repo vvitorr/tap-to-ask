@@ -1,0 +1,34 @@
+classDiagram
+    class LLMProvider {
+        <<protocol>>
+        +stream(history, question, images) AsyncIterator
+    }
+    class GeminiProvider
+    class GroqProvider
+    class Message
+    class SessionStore {
+        +history(session_id) Message[]
+        +append(session_id, user, assistant)
+    }
+    class TTS {
+        <<protocol>>
+        +speak(text) bytes
+        +aclose()
+    }
+    class GeminiTTS {
+        models
+        voice
+        cooldown 60 s
+        +speak(text) bytes
+    }
+    class AskContext {
+        detections
+        selected_index
+        +as_text() str
+    }
+
+    LLMProvider <|.. GeminiProvider
+    LLMProvider <|.. GroqProvider
+    LLMProvider ..> Message
+    SessionStore o-- Message
+    TTS <|.. GeminiTTS

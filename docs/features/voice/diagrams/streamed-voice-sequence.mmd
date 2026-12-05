@@ -1,0 +1,29 @@
+sequenceDiagram
+    autonumber
+    participant M as ChatModel
+    participant P as Speaker
+    participant B as Backend /tts
+    participant G as Gemini TTS
+    participant A as Audio output
+
+    M->>P: beginStream() (stops current speech)
+    loop deltas arrive
+        M->>P: feed(delta)
+        P->>P: sentenceBreak(): sentence complete?
+        opt sentence is among the next 3 queued
+            P->>B: POST /tts {text}
+            B->>G: generateContent (audio)
+            G-->>B: PCM or WAV
+            B-->>P: audio/wav
+        end
+    end
+    M->>P: endStream() (speak the rest)
+    loop in order
+        P->>P: wait for sentence N
+        alt audio ok and no earlier failure
+            P->>A: play WAV (AVAudioPlayer)
+        else server failed
+            P->>A: iPhone voice (AVSpeechSynthesizer)
+            Note over P: the rest of this answer uses the iPhone voice
+        end
+    end

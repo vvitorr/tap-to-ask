@@ -1,0 +1,47 @@
+flowchart TB
+    subgraph app["iOS app"]
+        camera["CameraService<br/>Capture, rotation, newest frame only"]
+        detector["CoreMLDetector<br/>YOLO11n, confidence >= 0.4"]
+        view["ContentView<br/>Detection loop, tap handling"]
+        overlay["DetectionOverlay<br/>Boxes, AI name, VoiceOver buttons"]
+        chat["ChatModel<br/>Question state, naming, language,<br/>consent, errors"]
+        panel["ChatPanel<br/>Answer card, question bar"]
+        live["LiveContext<br/>Latest tracks, selection, frame"]
+        speaker["Speaker<br/>Sentence queue, Gemini TTS,<br/>iPhone voice fallback"]
+        listener["SpeechListener<br/>Speech to text (on-device when supported)"]
+        settings["SettingsView<br/>Backend URL, connection test, language"]
+    end
+
+    subgraph vacore["VACore package"]
+        tracker["Tracker<br/>IoU tracking, smoothing"]
+        selection["SelectionTracker<br/>Selected id survives gaps"]
+        coord["AskCoordinator<br/>Builds the request, session id"]
+        client["AskClient<br/>Multipart POST, SSE parsing,<br/>consent check"]
+        cropper["ImageCropper"]
+        ocr["TextReader<br/>Vision OCR"]
+        store["AppSettings, ConsentStore"]
+    end
+
+    backend[("Backend<br/>/ask, /tts")]
+
+    camera --> detector --> view
+    view --> tracker
+    view --> selection
+    view --> live
+    view --> overlay
+    view --> chat
+    chat --> panel
+    chat --> coord --> cropper
+    coord --> client -- "POST /ask" --> backend
+    chat --> speaker -- "POST /tts" --> backend
+    chat --> ocr
+    listener --> chat
+    settings --> store
+    client --> store
+
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef sys fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef cont fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef comp fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef ext fill:#999,stroke:#6b6b6b,color:#fff
+    class camera,detector,view,overlay,chat,panel,live,speaker,listener,settings,tracker,selection,coord,client,cropper,ocr,store comp

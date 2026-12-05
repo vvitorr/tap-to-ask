@@ -1,0 +1,29 @@
+flowchart TB
+    user(["User"])
+
+    subgraph boundary["Tap to Ask"]
+        app["iOS app<br/>[SwiftUI, Core ML, AVFoundation]<br/>Camera, on-device detection and tracking,<br/>OCR, speech in and out, UI"]
+        core["VACore<br/>[Swift package]<br/>Pure logic: tracker, selection, cropping,<br/>ask client, consent, settings"]
+        model[("yolo.mlpackage<br/>[Core ML model]<br/>YOLO11n, 80 COCO classes, NMS included")]
+        backend["Backend<br/>[Python, FastAPI]<br/>/ask (SSE), /tts, /health<br/>Conversation memory, provider choice"]
+    end
+
+    gemini["Gemini API<br/>[External]"]
+    groq["Groq API<br/>[External, optional]"]
+
+    user -- "Touch, voice" --> app
+    app -- "Uses" --> core
+    app -- "Loads" --> model
+    app -- "Multipart: crop, question, language<br/>JSON: answer text for the voice<br/>[HTTP on the LAN]" --> backend
+    backend -- "SSE deltas, audio/wav" --> app
+    backend -- "generateContent [HTTPS]" --> gemini
+    backend -. "chat completions [HTTPS]" .-> groq
+
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef sys fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef cont fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef comp fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef ext fill:#999,stroke:#6b6b6b,color:#fff
+    class user person
+    class app,core,backend,model cont
+    class gemini,groq ext

@@ -1,0 +1,6 @@
+flowchart LR
+    f["Camera frame<br/>BGRA, rotated by CameraService,<br/>newest only, late frames dropped"] --> inf["CoreMLDetector<br/>YOLO11n + NMS in the model,<br/>confidence >= 0.4"]
+    inf --> trk["Tracker<br/>IoU match, confirm,<br/>coast, smooth"]
+    trk --> sel["SelectionTracker<br/>keeps the selected id<br/>through gaps"]
+    sel --> ov["DetectionOverlay<br/>CoordinateMapper: image to view,<br/>white boxes, selected box yellow<br/>with the AI name"]
+    trk --> lc["LiveContext<br/>tracks + latest frame<br/>for the next question"]

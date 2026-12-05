@@ -1,0 +1,41 @@
+classDiagram
+    class Conversation {
+        sessionId
+        language
+    }
+    class Question {
+        text
+        source : tap, typed, voice, OCR
+    }
+    class Answer {
+        objectName
+        description
+    }
+    class DetectedObject {
+        trackId
+        yoloLabel
+        confidence
+        box
+    }
+    class Selection {
+        trackId
+    }
+    class Crop {
+        jpeg
+    }
+    class Utterance {
+        sentence
+        audio : server WAV or iPhone voice
+    }
+    class Consent {
+        granted
+    }
+
+    Conversation "1" o-- "*" Question
+    Question "1" --> "1" Answer
+    Question "1" --> "1" Crop : attaches
+    Selection "0..1" --> "1" DetectedObject : points to
+    DetectedObject "1" --> "0..1" Crop : cut from the frame
+    Answer "1" --> "*" Utterance : spoken as
+    Consent ..> Question : required before upload
+    Answer ..> DetectedObject : AI name replaces the YOLO label

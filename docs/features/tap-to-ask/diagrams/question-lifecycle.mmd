@@ -1,0 +1,13 @@
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> NeedsConsent : send(), no consent yet
+    NeedsConsent --> Busy : Accept
+    NeedsConsent --> Idle : Cancel (nothing sent)
+    Idle --> Busy : send()
+    Busy --> Answered : stream ends with DONE
+    Busy --> Failed : network, server or incomplete stream
+    Busy --> Idle : new conversation (tap elsewhere, close, language change)
+    Failed --> Busy : Tentar de novo (retry)
+    Failed --> Idle : close
+    Answered --> Busy : follow-up question
+    Answered --> Idle : new tap, tap on empty space or close

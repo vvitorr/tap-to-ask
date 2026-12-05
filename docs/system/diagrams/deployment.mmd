@@ -1,0 +1,21 @@
+flowchart TB
+    subgraph iphone["iPhone, iOS 17+ (free Apple ID build, 7-day signature)"]
+        iapp["VisualAssistant.app<br/>SwiftUI + Core ML"]
+    end
+    subgraph mac["Mac (also the development machine)"]
+        xcode["Xcode, XcodeGen"]
+        uv["uv run uvicorn app.main:app<br/>--host 0.0.0.0, port 8000"]
+        env[(".env<br/>GEMINI_API_KEY, GROQ_API_KEY,<br/>LLM_PROVIDER, TTS_MODEL, TTS_VOICE")]
+        macapp["Same app, Designed for iPhone<br/>(Mac camera, debugging)"]
+        uv --- env
+    end
+    subgraph cloud["Internet"]
+        gapi["generativelanguage.googleapis.com"]
+        qapi["api.groq.com"]
+    end
+
+    xcode -- "installs over USB or Wi-Fi" --> iapp
+    iapp -- "HTTP on the same Wi-Fi<br/>http://MAC_IP:8000" --> uv
+    macapp -- "http://localhost:8000" --> uv
+    uv -- "HTTPS" --> gapi
+    uv -. "HTTPS" .-> qapi

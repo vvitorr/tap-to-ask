@@ -1,0 +1,9 @@
+stateDiagram-v2
+    [*] --> Candidate : detection with no match
+    Candidate --> Confirmed : hits >= minHits (2)
+    Candidate --> [*] : missed once (noise dropped)
+    Confirmed --> Confirmed : matched (IoU >= 0.3), box smoothed
+    Confirmed --> Coasting : not detected this frame
+    Coasting --> Confirmed : matched again
+    Coasting --> Coasting : misses < maxMisses (6), last box kept
+    Coasting --> [*] : misses >= maxMisses
