@@ -36,6 +36,17 @@ def post(client, question="o que é isto?", crop=JPEG, session="s1", **kw):
     )
 
 
+@pytest.mark.parametrize("language,rule", [("en-US", "Answer in English."), ("pt-PT", "Responde em português de Portugal."),
+                                           (None, "Responde em português de Portugal."), ("xx", "Responde em português de Portugal.")])
+def test_ask_adds_the_language_rule_from_the_setting(setup, language, rule):
+    client, provider = setup
+    data = {"session_id": "s1", "question": "what is this?", "context": CTX}
+    if language:
+        data["language"] = language
+    client.post("/ask", data=data, files={"crop": ("c.jpg", JPEG, "image/jpeg")})
+    assert provider.calls[0][1].endswith(rule)
+
+
 def test_ask_streams_deltas_then_done(setup):
     client, _ = setup
     r = post(client)
