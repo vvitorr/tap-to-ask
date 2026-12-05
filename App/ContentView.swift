@@ -8,7 +8,6 @@ struct ContentView: View {
     @State private var tracks: [Track] = []
     @State private var imageSize = CGSize.zero
     @State private var selection = SelectionTracker()
-    @State private var fps = 0
     @State private var detectorError: String?
     @State private var live: LiveContext
     @State private var chat: ChatModel
@@ -75,9 +74,6 @@ struct ContentView: View {
             return
         }
         let tracker = Tracker()
-        var count = 0
-        var windowStart = ContinuousClock.now
-        defer { fps = 0 }
         for await frame in service.frames {
             // detect is nonisolated async, so inference runs off the main actor.
             // A failed frame clears the boxes instead of leaving stale ones.
@@ -91,12 +87,6 @@ struct ContentView: View {
             // Selection survives short gaps (SelectionTracker grace); a thrown detect counts as an empty frame.
             let current = selection.update(tracks: newTracks)
             live.selected = current // nil during the grace gap: a question then uses the full frame
-            count += 1
-            if ContinuousClock.now - windowStart >= .seconds(1) {
-                fps = count
-                count = 0
-                windowStart = .now
-            }
         }
     }
 }

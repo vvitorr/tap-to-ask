@@ -31,6 +31,11 @@ struct DetectionOverlay: View {
                             }
                         }
                         .offset(x: r.minX, y: r.minY)
+                        .accessibilityElement()
+                        .accessibilityLabel(selected ? (selectedName ?? "Objeto selecionado") : "Objeto detetado: \(t.label)")
+                        .accessibilityHint("Toca duas vezes para analisar")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { onTap(t) }
                 }
             }
             .onTapGesture { p in

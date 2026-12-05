@@ -3,11 +3,13 @@ import VACore
 
 /// Text to speech, started while the answer is still streaming: `beginStream()`, `feed(delta)` for every chunk,
 /// `endStream()`. Each finished sentence is turned into audio by Gemini TTS through the backend (`/tts`, natural
-/// voice), downloaded in parallel and played in order; if the server fails, that and the next sentences use the
-/// iPhone voice. Call `stop()` before starting `SpeechListener` (the app must not talk over the user).
+/// voice), downloaded ahead (at most `prefetch` at a time) and played in order; if the server fails, that and the
+/// next sentences use the iPhone voice. Call `stop()` before starting `SpeechListener` (the app must not talk
+/// over the user): it also closes the stream, so late deltas of the same answer are ignored.
 @MainActor
 final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
-    private struct Item { let text: String; let audio: Task<Data?, Never> }
+    private struct Item { let text: String; var audio: Task<Data?, Never>? }
+    private static let prefetch = 3   // /tts requests in flight: enough to stay ahead, gentle on the free quota
 
     private let synth = AVSpeechSynthesizer()
     private var current: AVSpeechUtterance?
@@ -18,6 +20,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     private var generation = 0       // a newer stream/stop makes late downloads and callbacks harmless
     private var remoteFailed = false // after one server failure the rest of the stream uses the iPhone voice
     private var ended = false        // endStream() was called
+    private var isOpen = false       // between beginStream() and endStream()/stop(): only then is text accepted
     private var sessionActive = false
     private var playbackDone: CheckedContinuation<Void, Never>?
 
@@ -32,9 +35,11 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     func beginStream() {
         stop()
         ended = false
+        isOpen = true
     }
 
     func feed(_ delta: String) {
+        guard isOpen else { return } // stopped (mic pressed, app in background): the rest of this answer stays silent
         buffer += delta
         while let end = sentenceBreak(in: buffer) {
             enqueue(String(buffer[..<end]))
@@ -44,6 +49,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
 
     /// The answer is complete: speak whatever is left.
     func endStream() {
+        guard isOpen else { return }
+        isOpen = false
         enqueue(buffer)
         buffer = ""
         ended = true
@@ -53,7 +60,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     /// Interrupts immediately and releases the audio session. Safe to call when idle.
     func stop() {
         generation += 1
-        queue.forEach { $0.audio.cancel() }
+        isOpen = false
+        queue.forEach { $0.audio?.cancel() }
         queue = []
         buffer = ""
         pump?.cancel()
@@ -71,13 +79,22 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     // MARK: Queue
 
     private func enqueue(_ raw: String) {
-        // Markdown marks would be read aloud ("asterisco"): strip them.
-        let text = raw.replacingOccurrences(of: "[*#_`]", with: "", options: .regularExpression)
+        // Markdown marks would be read aloud ("asterisco"): strip emphasis, code ticks and heading marks.
+        let text = raw.replacingOccurrences(of: "(?m)[*`]|^#+\\s*", with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        let audio: Task<Data?, Never> = remoteFailed ? Task { nil } : Task.detached { try? await Self.fetchAudio(text) }
-        queue.append(Item(text: text, audio: audio))
+        queue.append(Item(text: text, audio: nil))
+        prefetchAudio()
         startPump()
+    }
+
+    /// Starts the downloads for the next `prefetch` sentences. After a failure nothing more is fetched.
+    private func prefetchAudio() {
+        guard !remoteFailed else { return }
+        for i in queue.indices.prefix(Self.prefetch) where queue[i].audio == nil {
+            let text = queue[i].text
+            queue[i].audio = Task.detached { try? await Self.fetchAudio(text) }
+        }
     }
 
     private func startPump() {
@@ -85,11 +102,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         let gen = generation
         pump = Task {
             while gen == generation, let item = queue.first {
-                let data = await item.audio.value
+                let data = await item.audio?.value
                 guard gen == generation else { return }
                 queue.removeFirst()
+                prefetchAudio()
                 activateSession()
-                if let data, play(data) {
+                // One voice per answer: once the server failed, already downloaded sentences use the iPhone voice too.
+                if !remoteFailed, let data, play(data) {
                     await waitForEnd()
                 } else {
                     remoteFailed = true
@@ -161,35 +180,32 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    // MARK: Delegates (callbacks arrive off the main actor)
+    // MARK: Delegates (callbacks arrive off the main actor; only an id crosses to it, the objects are not Sendable)
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        DispatchQueue.main.async { [self] in
-            MainActor.assumeIsolated {
-                guard utterance === current else { return } // stale callback or cancelled by stop()
-                current = nil
-                playbackFinished()
-            }
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in
+            guard let current, ObjectIdentifier(current) == id else { return } // stale, or cancelled by stop()
+            self.current = nil
+            playbackFinished()
         }
     }
 
-    nonisolated func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) {
-        DispatchQueue.main.async { [self] in
-            MainActor.assumeIsolated {
-                guard p === player else { return }
-                player = nil
-                playbackFinished()
-            }
-        }
+    /// iOS cancels speech on interruptions (call, Siri): without this the queue would wait forever.
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        speechSynthesizer(s, didFinish: utterance)
     }
 
-    nonisolated func audioPlayerDecodeErrorDidOccur(_ p: AVAudioPlayer, error: Error?) {
-        DispatchQueue.main.async { [self] in
-            MainActor.assumeIsolated {
-                guard p === player else { return }
-                player = nil
-                playbackFinished()
-            }
+    nonisolated func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) { playerEnded(p) }
+
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ p: AVAudioPlayer, error: Error?) { playerEnded(p) }
+
+    private nonisolated func playerEnded(_ p: AVAudioPlayer) {
+        let id = ObjectIdentifier(p)
+        Task { @MainActor in
+            guard let player, ObjectIdentifier(player) == id else { return }
+            self.player = nil
+            playbackFinished()
         }
     }
 }

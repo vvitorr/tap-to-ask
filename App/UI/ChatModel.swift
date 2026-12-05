@@ -1,6 +1,7 @@
 import CoreVideo
 import Foundation
 import Observation
+import UIKit
 import VACore
 
 /// Latest detection state, written by the frame loop and read when a question is sent.
@@ -63,11 +64,11 @@ final class ChatModel {
         guard !q.isEmpty else { return false }
         notice = nil
         guard !busy else { notice = "A responder… aguarda."; return false }
+        guard var p = snapshot(q) else { notice = "Sem imagem da câmara."; return false }
         // Language changed in Settings: the old conversation is in the other language, start clean.
         let lang = AppSettings().speechLanguage
         if let c = conversationLanguage, c != lang { newConversation() }
         conversationLanguage = lang
-        guard var p = snapshot(q) else { notice = "Sem imagem da câmara."; return false }
         p.namesObject = namesObject
         submit(p, appendUser: true)
         return true
@@ -86,6 +87,7 @@ final class ChatModel {
     func retry() {
         guard let p = last, !busy else { return }
         if messages.last?.isUser == false { messages.removeLast() } // drop the failed/partial answer
+        objectName = nil
         submit(p, appendUser: false)
     }
 
@@ -145,20 +147,20 @@ final class ChatModel {
         task = Task {
             var full = ""
             do {
-                // Own task: a failure here never reaches the detection loop. coordinator.ask does two small
-                // crops synchronously on the main actor: accepted, images are small.
+                // Own task: a failure here never reaches the detection loop. coordinator.ask crops the frame
+                // synchronously on the main actor: accepted, the crop is small.
                 guard gate.isCurrent(gen) else { return }
                 for try await d in coordinator.ask(question: p.question, selected: p.selected, tracks: p.tracks, frame: p.frame,
                                                    language: AppSettings().speechLanguage) {
                     guard gate.isCurrent(gen), !Task.isCancelled else { return }
                     full += d
                     speaker.feed(d)
-                    let shown = p.namesObject ? Self.splitName(full) : (name: nil, body: full)
+                    let shown = p.namesObject ? splitObjectName(full) : (name: nil, body: full)
                     if let n = shown.name { objectName = n }
                     if let i = messages.firstIndex(where: { $0.id == answer.id }) { messages[i].text = shown.body }
                 }
                 // The model ignored the "name on the first line" format: show everything as the answer.
-                if p.namesObject, Self.splitName(full).name == nil, let i = messages.firstIndex(where: { $0.id == answer.id }) {
+                if p.namesObject, splitObjectName(full).name == nil, let i = messages.firstIndex(where: { $0.id == answer.id }) {
                     messages[i].text = full
                 }
                 // Cancelling ends the loop quietly: check before writing state or speaking.
@@ -174,16 +176,10 @@ final class ChatModel {
                     pending = p; needsConsent = true
                 } else {
                     self.error = Self.describe(error)
+                    UIAccessibility.post(notification: .announcement, argument: self.error) // VoiceOver users hear it
                 }
             }
         }
-    }
-
-    /// First line = object name, the rest = description. Until the first newline arrives there is no name yet.
-    static func splitName(_ s: String) -> (name: String?, body: String) {
-        guard let nl = s.firstIndex(of: "\n") else { return (nil, "") }
-        let name = s[..<nl].trimmingCharacters(in: CharacterSet(charactersIn: " *#_`.").union(.whitespaces))
-        return (name.isEmpty ? nil : name, s[s.index(after: nl)...].trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     static func describe(_ e: Error) -> String {
