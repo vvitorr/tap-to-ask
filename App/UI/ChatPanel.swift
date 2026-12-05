@@ -14,8 +14,11 @@ struct ChatPanel: View {
             if let answer = model.messages.last(where: { !$0.isUser }), !answer.text.isEmpty || model.busy {
                 HStack(alignment: .top) {
                     ScrollView {
-                        Text(answer.text.isEmpty ? "A pensar…" : answer.text)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let name = model.objectName { Text(name).font(.headline) }
+                            Text(answer.text.isEmpty ? "A pensar…" : answer.text)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .frame(maxHeight: 140)
                     Button(action: onClose) {

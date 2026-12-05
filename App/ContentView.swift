@@ -35,7 +35,7 @@ struct ContentView: View {
             } else {
                 CameraPreview(service: service).ignoresSafeArea()
                     .overlay {
-                        DetectionOverlay(tracks: tracks, imageSize: imageSize, selectedID: selection.selectedID) { // id survives the grace gap: no blinking
+                        DetectionOverlay(tracks: tracks, imageSize: imageSize, selectedID: selection.selectedID, selectedName: chat.objectName) { // id survives the grace gap: no blinking
                             selection.select($0)
                             live.selected = $0
                             if let t = $0 { chat.analyze(t) } else { chat.newConversation() } // tap = analyse that object alone

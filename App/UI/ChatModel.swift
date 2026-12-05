@@ -23,18 +23,23 @@ private struct LiveClient: AskClienting {
 @Observable
 final class ChatModel {
     struct Message: Identifiable { let id = UUID(); let isUser: Bool; var text: String }
-    private struct Pending { let question: String; let selected: Track?; let tracks: [Track]; let frame: CGImage }
+    private struct Pending {
+        let question: String; let selected: Track?; let tracks: [Track]; let frame: CGImage
+        var namesObject = false // first line of the answer is the object's name (replaces the YOLO label)
+    }
 
     private(set) var messages: [Message] = []
     private(set) var busy = false
     private(set) var error: String?
     private(set) var notice: String? // short hint, no retry button
+    private(set) var objectName: String? // the AI's name for the tapped object; shown instead of the YOLO label
     var needsConsent = false
 
     @ObservationIgnored private let live: LiveContext
     @ObservationIgnored private let coordinator = AskCoordinator(client: LiveClient())
     @ObservationIgnored private let consent = ConsentStore()
     @ObservationIgnored private let speaker = Speaker()
+    @ObservationIgnored private var conversationLanguage: String? // language of the current conversation
     @ObservationIgnored private let listener = SpeechListener()
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var gate = GenerationGate() // stale asks/OCR must not touch state
@@ -53,12 +58,17 @@ final class ChatModel {
 
     /// Returns true when the question was accepted (sent, or parked for the consent sheet).
     @discardableResult
-    func send(_ question: String) -> Bool {
+    func send(_ question: String, namesObject: Bool = false) -> Bool {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return false }
         notice = nil
         guard !busy else { notice = "A responder… aguarda."; return false }
-        guard let p = snapshot(q) else { notice = "Sem imagem da câmara."; return false }
+        // Language changed in Settings: the old conversation is in the other language, start clean.
+        let lang = AppSettings().speechLanguage
+        if let c = conversationLanguage, c != lang { newConversation() }
+        conversationLanguage = lang
+        guard var p = snapshot(q) else { notice = "Sem imagem da câmara."; return false }
+        p.namesObject = namesObject
         submit(p, appendUser: true)
         return true
     }
@@ -68,8 +78,9 @@ final class ChatModel {
         newConversation()
         live.selected = track
         send(AppSettings().speechLanguage == "en-US"
-             ? "What is this? Answer in two short sentences."
-             : "O que é isto? Responde em duas frases curtas.")
+             ? "What is this? On the first line write only the object's name (1 to 3 words). Then describe it in one short sentence."
+             : "O que é isto? Na primeira linha escreve só o nome do objeto (1 a 3 palavras). Depois descreve-o numa frase curta.",
+             namesObject: true)
     }
 
     func retry() {
@@ -83,7 +94,7 @@ final class ChatModel {
         task?.cancel()
         speaker.stop()
         coordinator.newConversation()
-        messages = []; error = nil; notice = nil; busy = false; last = nil
+        messages = []; error = nil; notice = nil; busy = false; last = nil; objectName = nil
     }
 
     /// OCR on the current frame; the lines become context of a normal question.
@@ -124,7 +135,7 @@ final class ChatModel {
 
     private func submit(_ p: Pending, appendUser: Bool, skipConsentCheck: Bool = false) {
         if !skipConsentCheck && !consent.hasConsented { pending = p; needsConsent = true; return }
-        speaker.stop()
+        speaker.beginStream() // sentences are spoken while the answer is still arriving
         last = p
         error = nil; notice = nil; busy = true
         let gen = gate.next()
@@ -137,18 +148,27 @@ final class ChatModel {
                 // Own task: a failure here never reaches the detection loop. coordinator.ask does two small
                 // crops synchronously on the main actor: accepted, images are small.
                 guard gate.isCurrent(gen) else { return }
-                for try await d in coordinator.ask(question: p.question, selected: p.selected, tracks: p.tracks, frame: p.frame) {
+                for try await d in coordinator.ask(question: p.question, selected: p.selected, tracks: p.tracks, frame: p.frame,
+                                                   language: AppSettings().speechLanguage) {
                     guard gate.isCurrent(gen), !Task.isCancelled else { return }
                     full += d
-                    if let i = messages.firstIndex(where: { $0.id == answer.id }) { messages[i].text = full }
+                    speaker.feed(d)
+                    let shown = p.namesObject ? Self.splitName(full) : (name: nil, body: full)
+                    if let n = shown.name { objectName = n }
+                    if let i = messages.firstIndex(where: { $0.id == answer.id }) { messages[i].text = shown.body }
+                }
+                // The model ignored the "name on the first line" format: show everything as the answer.
+                if p.namesObject, Self.splitName(full).name == nil, let i = messages.firstIndex(where: { $0.id == answer.id }) {
+                    messages[i].text = full
                 }
                 // Cancelling ends the loop quietly: check before writing state or speaking.
                 guard gate.isCurrent(gen), !Task.isCancelled else { return }
                 busy = false
-                if !full.isEmpty { speaker.speak(full, language: voiceLanguage(for: full)) } // only a complete answer
+                speaker.endStream()
             } catch {
                 guard gate.isCurrent(gen), !Task.isCancelled else { return }
                 busy = false
+                speaker.stop() // an error mid-answer: do not read out a partial answer
                 if case ConsentError.notGranted = error {
                     messages.removeAll { $0.id == answer.id || (appendUser && $0.id == user.id) } // re-added on resend
                     pending = p; needsConsent = true
@@ -157,6 +177,13 @@ final class ChatModel {
                 }
             }
         }
+    }
+
+    /// First line = object name, the rest = description. Until the first newline arrives there is no name yet.
+    static func splitName(_ s: String) -> (name: String?, body: String) {
+        guard let nl = s.firstIndex(of: "\n") else { return (nil, "") }
+        let name = s[..<nl].trimmingCharacters(in: CharacterSet(charactersIn: " *#_`.").union(.whitespaces))
+        return (name.isEmpty ? nil : name, s[s.index(after: nl)...].trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     static func describe(_ e: Error) -> String {

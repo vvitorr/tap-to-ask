@@ -6,6 +6,7 @@ struct DetectionOverlay: View {
     let tracks: [Track]
     let imageSize: CGSize
     let selectedID: Int?
+    let selectedName: String? // the AI's name for the selected box; the YOLO label is not shown (often wrong)
     let onTap: (Track?) -> Void
 
     var body: some View {
@@ -20,8 +21,8 @@ struct DetectionOverlay: View {
                         .stroke(selected ? Color.yellow : Color.white.opacity(0.7), lineWidth: selected ? 4 : 2)
                         .frame(width: r.width, height: r.height)
                         .overlay(alignment: .topLeading) {
-                            if selected { // labels only on the tapped object: less clutter
-                                Text(t.label)
+                            if selected, let name = selectedName { // only the tapped object, only once the AI named it
+                                Text(name)
                                     .font(.caption.bold()).padding(3)
                                     .background(Color.yellow)
                                     .foregroundStyle(.black)
