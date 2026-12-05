@@ -41,6 +41,12 @@ public struct AppSettings: @unchecked Sendable {
         preferred?.lowercased().hasPrefix("en") == true ? "en-US" : "pt-PT"
     }
 
+    /// Adds "http://" when the user typed only "192.168.1.10:8000", then validates.
+    public static func normalize(_ s: String) -> URL? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        return validate(t.contains("://") ? t : "http://" + t)
+    }
+
     /// http(s) URL with a host, else nil.
     public static func validate(_ s: String) -> URL? {
         guard let u = URL(string: s.trimmingCharacters(in: .whitespaces)),

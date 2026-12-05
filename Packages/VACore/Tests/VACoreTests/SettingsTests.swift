@@ -33,4 +33,11 @@ final class SettingsTests: XCTestCase {
         XCTAssertNil(AppSettings.validate("not a url"))
         XCTAssertNil(AppSettings.validate("ftp://x.com"))
     }
+
+    func test_normalize_adds_http_scheme() {
+        XCTAssertEqual(AppSettings.normalize("192.168.1.10:8000")?.absoluteString, "http://192.168.1.10:8000")
+        XCTAssertEqual(AppSettings.normalize(" https://a.b ")?.absoluteString, "https://a.b")
+        XCTAssertNil(AppSettings.normalize(""))
+        XCTAssertNil(AppSettings.normalize("ftp://x.com"))
+    }
 }

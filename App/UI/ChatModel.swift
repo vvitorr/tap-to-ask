@@ -63,6 +63,15 @@ final class ChatModel {
         return true
     }
 
+    /// Tap on an object: fresh conversation about that object alone (the coordinator sends only its crop).
+    func analyze(_ track: Track) {
+        newConversation()
+        live.selected = track
+        send(AppSettings().speechLanguage == "en-US"
+             ? "What is this? Answer in two short sentences."
+             : "O que é isto? Responde em duas frases curtas.")
+    }
+
     func retry() {
         guard let p = last, !busy else { return }
         if messages.last?.isUser == false { messages.removeLast() } // drop the failed/partial answer
@@ -158,8 +167,22 @@ final class ChatModel {
         case AskError.http(let c): "Erro do servidor (\(c))."
         case AskError.encodingFailed: "Não foi possível preparar a imagem."
         case AskError.incomplete: "A resposta ficou incompleta. Tenta de novo."
-        case is URLError: "Não foi possível ligar ao servidor. Verifica o URL nas Definições."
+        case is URLError: connectionHint(for: e, url: AppSettings().backendURL)
         default: e.localizedDescription
+        }
+    }
+
+    /// Why the phone could not reach the server, naming the URL it tried.
+    static func connectionHint(for e: Error, url: URL) -> String {
+        let target = url.absoluteString
+        if ["localhost", "127.0.0.1"].contains(url.host ?? "") {
+            return "\(target) aponta para o próprio iPhone. Nas Definições, usa o IP do Mac (por exemplo 192.168.1.10:8000)."
+        }
+        switch (e as? URLError)?.code {
+        case .timedOut:
+            return "Sem resposta de \(target). O Mac e o iPhone estão na mesma Wi-Fi? O servidor está a correr?"
+        default:
+            return "Não foi possível ligar a \(target). Confirma o IP e a Wi-Fi, e em Definições do iPhone > VisualAssistant ativa \"Rede local\"."
         }
     }
 

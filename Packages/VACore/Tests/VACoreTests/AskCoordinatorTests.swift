@@ -37,8 +37,9 @@ final class AskCoordinatorTests: XCTestCase {
         let t = [track(1, CGRect(x: 0, y: 0, width: 0.1, height: 0.1)), track(2, CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5))]
         _ = try await drain(k.ask(question: "q", selected: t[1], tracks: t, frame: frame))
         XCTAssertEqual(c.requests[0].crop.width, 100); XCTAssertEqual(c.requests[0].crop.height, 50)
-        XCTAssertEqual(c.requests[0].selectedIndex, 1)
-        XCTAssertEqual(c.requests[0].frame?.width, 200)
+        XCTAssertEqual(c.requests[0].selectedIndex, 0)
+        XCTAssertEqual(c.requests[0].detections.map(\.id), [2]) // only the tapped object is sent
+        XCTAssertNil(c.requests[0].frame)
     }
 
     func test_question_during_selection_gap_uses_full_frame() async throws {

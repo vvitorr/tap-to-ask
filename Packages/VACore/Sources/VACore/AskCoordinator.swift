@@ -21,10 +21,9 @@ public final class AskCoordinator: @unchecked Sendable {
     public func ask(question: String, selected: Track?, tracks: [Track], frame: CGImage) -> AsyncThrowingStream<String, Error> {
         let req: AskRequest
         if let selected {
-            req = AskRequest(sessionID: sessionID, question: question, detections: tracks,
-                             selectedIndex: tracks.firstIndex(where: { $0.id == selected.id }),
-                             crop: ImageCropper.crop(frame, to: selected.box),
-                             frame: ImageCropper.crop(frame, to: CGRect(x: 0, y: 0, width: 1, height: 1), maxSide: 1024))
+            // Only the tapped object leaves the phone: its crop, no scene frame, no other detections.
+            req = AskRequest(sessionID: sessionID, question: question, detections: [selected], selectedIndex: 0,
+                             crop: ImageCropper.crop(frame, to: selected.box))
         } else {
             req = AskRequest(sessionID: sessionID, question: question, detections: tracks, crop: ImageCropper.crop(frame, to: CGRect(x: 0, y: 0, width: 1, height: 1)))
         }

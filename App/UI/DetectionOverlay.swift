@@ -17,15 +17,17 @@ struct DetectionOverlay: View {
                     let r = mapper.viewRect(for: t.box)
                     let selected = t.id == selectedID
                     Rectangle()
-                        .stroke(selected ? Color.yellow : Color.green, lineWidth: selected ? 4 : 2)
+                        .stroke(selected ? Color.yellow : Color.white.opacity(0.7), lineWidth: selected ? 4 : 2)
                         .frame(width: r.width, height: r.height)
                         .overlay(alignment: .topLeading) {
-                            Text("\(t.label) \(Int((t.confidence * 100).rounded()))%")
-                                .font(.caption2.bold()).padding(2)
-                                .background(selected ? Color.yellow : Color.green)
-                                .foregroundStyle(.black)
-                                .fixedSize()
-                                .offset(y: -18)
+                            if selected { // labels only on the tapped object: less clutter
+                                Text(t.label)
+                                    .font(.caption.bold()).padding(3)
+                                    .background(Color.yellow)
+                                    .foregroundStyle(.black)
+                                    .fixedSize()
+                                    .offset(y: -22)
+                            }
                         }
                         .offset(x: r.minX, y: r.minY)
                 }

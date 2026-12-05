@@ -38,19 +38,27 @@ struct ContentView: View {
                         DetectionOverlay(tracks: tracks, imageSize: imageSize, selectedID: selection.selectedID) { // id survives the grace gap: no blinking
                             selection.select($0)
                             live.selected = $0
+                            if let t = $0 { chat.analyze(t) } else { chat.newConversation() } // tap = analyse that object alone
                         }.ignoresSafeArea()
                     }
                     .overlay(alignment: .topLeading) {
-                        Text(detectorError ?? "\(fps) fps · \(tracks.count) obj")
-                            .font(.caption.monospaced()).padding(4)
-                            .background(.black.opacity(0.5)).foregroundStyle(.white)
+                        if let detectorError {
+                            Text(detectorError).font(.caption).padding(6)
+                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(8)
+                        }
                     }
                     .overlay(alignment: .topTrailing) {
                         Button { showSettings = true } label: {
                             Image(systemName: "gearshape.fill").padding(10).background(.black.opacity(0.5), in: Circle())
                         }.accessibilityLabel("Definições do servidor").padding(8)
                     }
-                    .overlay(alignment: .bottom) { ChatPanel(model: chat) }
+                    .overlay(alignment: .bottom) {
+                        ChatPanel(model: chat, hasSelection: selection.selectedID != nil) {
+                            selection.select(nil)
+                            live.selected = nil
+                            chat.newConversation()
+                        }
+                    }
             }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
