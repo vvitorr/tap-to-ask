@@ -4,13 +4,12 @@ iOS app (SwiftUI) that explains what the camera sees. YOLO11n (Core ML) detects 
 
 ## Features
 
-- Live on-device detection and tracking (YOLO11n, 80 COCO classes) with steady, non-flickering boxes.
-- Tap an object: the AI names it (shown on the box and card) and describes it. Only that crop leaves the phone.
-- Ask follow-ups by text or push-to-talk; "Ler texto" reads and explains text in view (Vision OCR).
-- Streaming answer, spoken sentence by sentence while it is still arriving, with natural Gemini TTS and automatic fallback to the iPhone voice.
-- Language switch (pt-PT / English) applies to the very next question.
-- Privacy consent gate: nothing is uploaded until you accept.
-- Settings: backend URL with a "Testar ligação" connection check.
+- Real-time on-device object detection and tracking
+- Tap-to-ask: the AI identifies and describes the selected object
+- Text and voice questions, with OCR for text in view
+- Streaming answers with natural spoken output
+- Portuguese (pt-PT) and English
+- Privacy by design: explicit consent, only the selected crop is uploaded
 
 ## Architecture
 
