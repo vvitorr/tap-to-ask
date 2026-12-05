@@ -16,18 +16,25 @@ public struct Track: Equatable, Sendable, Identifiable {
 }
 
 /// Greedy IoU tracker, same label only. Not thread-safe: use from one task.
+/// Anti-flicker: a new object shows only after `minHits` consecutive detections, a shown object keeps its
+/// last box for up to `maxMisses` missed frames, and boxes are smoothed (`smoothing` 1 = raw, lower = steadier).
 public final class Tracker {
+    private struct Entry { var track: Track; var misses: Int; var hits: Int }
     private let iouThreshold: Float
     private let maxMisses: Int
+    private let minHits: Int
+    private let smoothing: CGFloat
     private var nextID = 1
-    private var live: [(track: Track, misses: Int)] = []
+    private var live: [Entry] = []
 
-    public init(iouThreshold: Float = 0.3, maxMisses: Int = 5) {
+    public init(iouThreshold: Float = 0.3, maxMisses: Int = 6, minHits: Int = 2, smoothing: CGFloat = 0.5) {
         self.iouThreshold = iouThreshold
         self.maxMisses = maxMisses
+        self.minHits = minHits
+        self.smoothing = smoothing
     }
 
-    /// Returns only the tracks seen in this frame. Unmatched ones survive up to `maxMisses` frames.
+    /// Returns the confirmed tracks: seen this frame, or coasting on their last box after a missed frame.
     public func update(_ detections: [Detection]) -> [Track] {
         var pairs: [(iou: Float, t: Int, d: Int)] = []
         for (t, l) in live.enumerated() {
@@ -42,20 +49,31 @@ public final class Tracker {
             matchedT.insert(p.t)
             matchedD[p.d] = p.t
         }
-        var seen: [Track] = []
-        var next: [(track: Track, misses: Int)] = []
+        var next: [Entry] = []
         for (d, det) in detections.enumerated() {
-            let id: Int
-            if let t = matchedD[d] { id = live[t].track.id } else { id = nextID; nextID += 1 }
-            let track = Track(id: id, label: det.label, confidence: det.confidence, box: det.box)
-            seen.append(track)
-            next.append((track, 0))
+            if let t = matchedD[d] {
+                let old = live[t]
+                let box = smooth(old.track.box, toward: det.box)
+                next.append(Entry(track: Track(id: old.track.id, label: det.label, confidence: det.confidence, box: box),
+                                  misses: 0, hits: old.hits + 1))
+            } else {
+                next.append(Entry(track: Track(id: nextID, label: det.label, confidence: det.confidence, box: det.box),
+                                  misses: 0, hits: 1))
+                nextID += 1
+            }
         }
-        for (t, l) in live.enumerated() where !matchedT.contains(t) && l.misses < maxMisses {
-            next.append((l.track, l.misses + 1))
+        // Unconfirmed noise is dropped at once; a confirmed track coasts up to `maxMisses` frames.
+        for (t, l) in live.enumerated() where !matchedT.contains(t) && l.hits >= minHits && l.misses < maxMisses {
+            next.append(Entry(track: l.track, misses: l.misses + 1, hits: l.hits))
         }
         live = next
-        return seen
+        return next.filter { $0.hits >= minHits }.map(\.track)
+    }
+
+    private func smooth(_ old: CGRect, toward new: CGRect) -> CGRect {
+        let a = smoothing
+        return CGRect(x: old.minX + a * (new.minX - old.minX), y: old.minY + a * (new.minY - old.minY),
+                      width: old.width + a * (new.width - old.width), height: old.height + a * (new.height - old.height))
     }
 }
 

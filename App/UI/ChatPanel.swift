@@ -11,7 +11,7 @@ struct ChatPanel: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            if let answer = model.messages.last(where: { !$0.isUser }) {
+            if let answer = model.messages.last(where: { !$0.isUser }), !answer.text.isEmpty || model.busy {
                 HStack(alignment: .top) {
                     ScrollView {
                         Text(answer.text.isEmpty ? "A pensar…" : answer.text)

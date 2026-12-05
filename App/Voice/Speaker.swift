@@ -18,10 +18,22 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio)
         try? session.setActive(true)
-        let u = AVSpeechUtterance(string: text)
-        u.voice = AVSpeechSynthesisVoice(language: language)
+        // Markdown marks would be read aloud ("asterisco"): strip them.
+        let u = AVSpeechUtterance(string: text.replacingOccurrences(of: "[*#_`]", with: "", options: .regularExpression))
+        u.voice = Self.bestVoice(language)
+        u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95 // slightly slower sounds less robotic
+        u.postUtteranceDelay = 0.1
         current = u
         synth.speak(u)
+    }
+
+    /// Best installed voice for the language: premium > enhanced > default. The user can download better ones in
+    /// iOS Settings > Accessibility > Spoken Content > Voices.
+    static func bestVoice(_ language: String) -> AVSpeechSynthesisVoice? {
+        let all = AVSpeechSynthesisVoice.speechVoices()
+        let exact = all.filter { $0.language == language }
+        let pool = exact.isEmpty ? all.filter { $0.language.hasPrefix(String(language.prefix(2))) } : exact
+        return pool.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: language)
     }
 
     /// Interrupts immediately and releases the audio session. Safe to call when idle.
