@@ -4,18 +4,35 @@ iOS app (SwiftUI) that describes what the camera sees. YOLO11n (Core ML) detects
 
 ## Architecture
 
-```
-iPhone                                                Mac (same Wi-Fi)
-+--------------------------------------------+        +----------------------------+
-| Camera -> CoreMLDetector -> Tracker        |        | FastAPI  POST /ask (SSE)   |
-|              |                  |          |        |   sessions (history)       |
-|        DetectionOverlay <-- SelectionTracker        |   llm: Gemini | Groq       |
-|              |                             |        +-------------^--------------+
-| ChatPanel --> AskCoordinator --> AskClient -+--HTTP multipart----+   |
-|   ^  ^  (VACore: crop, session, consent)    |  <--SSE deltas------+   v
-|   |  +-- SpeechListener (STT)  Speaker (TTS)|                      Gemini / Groq API
-|   +-- TextReader (Vision OCR)               |
-+--------------------------------------------+
+```mermaid
+flowchart LR
+    subgraph iPhone
+        Camera --> CoreMLDetector --> Tracker
+        Tracker --> SelectionTracker
+        Tracker --> DetectionOverlay
+        SelectionTracker --> DetectionOverlay
+
+        SpeechListener["SpeechListener (STT)"] --> ChatPanel
+        TextReader["TextReader (Vision OCR)"] --> ChatPanel
+        ChatPanel --> Speaker["Speaker (TTS)"]
+
+        subgraph VACore
+            AskCoordinator["AskCoordinator<br/>(crop, session, consent)"] --> AskClient
+        end
+        ChatPanel --> AskCoordinator
+    end
+
+    subgraph Mac["Mac (same Wi-Fi)"]
+        FastAPI["FastAPI<br/>POST /ask (SSE)"]
+        Sessions["sessions (history)"]
+        LLM["llm: Gemini | Groq"]
+        FastAPI --> Sessions
+        FastAPI --> LLM
+    end
+
+    AskClient -- "HTTP multipart" --> FastAPI
+    FastAPI -- "SSE deltas" --> AskClient
+    LLM <--> API["Gemini / Groq API"]
 ```
 
 Details: [docs/architecture.md](docs/architecture.md).
