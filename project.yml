@@ -1,0 +1,29 @@
+name: VisualAssistant
+options:
+  bundleIdPrefix: dev.vitor
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  VACore:
+    path: Packages/VACore
+targets:
+  VisualAssistant:
+    type: application
+    platform: iOS
+    sources: [App]  # App/Models/yolo.mlpackage is compiled by Xcode into the `yolo` class
+    dependencies:
+      - package: VACore
+    info:
+      path: App/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSCameraUsageDescription: Usa a câmara para descrever o que está à tua frente.
+        NSMicrophoneUsageDescription: Usa o microfone só enquanto manténs o botão de falar premido, para ouvir a tua pergunta.
+        NSSpeechRecognitionUsageDescription: Usa o reconhecimento de voz só enquanto manténs o botão de falar premido, para transcrever a tua pergunta. Sempre que possível, a transcrição é feita no telemóvel.
+        NSLocalNetworkUsageDescription: Liga ao servidor no teu Mac na rede local para responder às tuas perguntas.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.vitor.visualassistant
+        TARGETED_DEVICE_FAMILY: "1"
