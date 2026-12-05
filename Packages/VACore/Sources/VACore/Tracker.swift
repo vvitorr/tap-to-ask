@@ -43,7 +43,8 @@ public final class Tracker {
                 if v >= iouThreshold { pairs.append((v, t, d)) }
             }
         }
-        pairs.sort { $0.iou > $1.iou }
+        // Ties (duplicate detections) break by index, so ids never swap at random between equal matches.
+        pairs.sort { $0.iou != $1.iou ? $0.iou > $1.iou : ($0.t, $0.d) < ($1.t, $1.d) }
         var matchedT = Set<Int>(), matchedD: [Int: Int] = [:]
         for p in pairs where !matchedT.contains(p.t) && matchedD[p.d] == nil {
             matchedT.insert(p.t)
