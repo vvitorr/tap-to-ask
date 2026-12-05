@@ -42,6 +42,13 @@ final class AskCoordinatorTests: XCTestCase {
         XCTAssertNil(c.requests[0].frame)
     }
 
+    func test_language_is_sent_with_every_request_and_defaults_to_portuguese() async throws {
+        let c = FakeClient(), k = AskCoordinator(client: c)
+        _ = try await drain(k.ask(question: "q", selected: nil, tracks: [], frame: frame))
+        _ = try await drain(k.ask(question: "q", selected: nil, tracks: [], frame: frame, language: "en-US"))
+        XCTAssertEqual(c.requests.map(\.language), ["pt-PT", "en-US"])
+    }
+
     func test_question_during_selection_gap_uses_full_frame() async throws {
         var sel = SelectionTracker(grace: 5)
         let t = track(1, CGRect(x: 0, y: 0, width: 0.5, height: 0.5))

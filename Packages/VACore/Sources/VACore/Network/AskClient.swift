@@ -8,15 +8,18 @@ public struct AskRequest: @unchecked Sendable {
     public let selectedIndex: Int?
     public let crop: CGImage
     public let frame: CGImage?
+    /// "pt-PT" or "en-US": the language the answer must use (the user's setting, not the history's).
+    public let language: String
 
     public init(sessionID: String, question: String, detections: [Track], selectedIndex: Int? = nil,
-                crop: CGImage, frame: CGImage? = nil) {
+                crop: CGImage, frame: CGImage? = nil, language: String = "pt-PT") {
         self.sessionID = sessionID
         self.question = question
         self.detections = detections
         self.selectedIndex = selectedIndex
         self.crop = crop
         self.frame = frame
+        self.language = language
     }
 }
 
@@ -101,6 +104,7 @@ public final class AskClient: AskClienting, @unchecked Sendable {
         field("session_id", r.sessionID)
         field("question", r.question)
         field("context", json)
+        field("language", r.language)
         try file("crop", r.crop)
         if let f = r.frame { try file("frame", f) }
         d.append(Data("--\(boundary)--\r\n".utf8))
